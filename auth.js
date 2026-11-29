@@ -239,12 +239,30 @@
         auth.getRedirectResult().catch(function(){});
         auth.onAuthStateChanged(function(u){
           user = u; ready = true; headerBtn(); hookSave();
-          if (u) pull();
+          if (u) pull(); else if (typeof window.render === "function") window.render();
           if ($("acct")) { view = u ? "profile" : (view === "profile" ? "signin" : view); draw(); }
         });
       })
       .catch(function(){ ready = true; headerBtn(); });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+  /* Reviews */
+  function reviewsFor(meal){
+    if (!db) return Promise.resolve([]);
+    return db.collection("reviews").where("meal", "==", meal).limit(200).get().then(function(q){
+      var out = []; q.forEach(function(d){ out.push(d.data()); });
+      out.sort(function(a, b){ return ((b.created && b.created.seconds) || 0) - ((a.created && a.created.seconds) || 0); });
+      return out;
+    });
+  }
+  function postReview(meal, stars, text){
+    if (!user || !db) return Promise.reject({ code: "signin" });
+    return db.collection("reviews").doc(meal + "_" + user.uid).set({
+      meal: meal, uid: user.uid, name: String(profile.name || "Home cook").slice(0, 40),
+      stars: stars, text: String(text || "").slice(0, 500),
+      created: firebase.firestore.FieldValue.serverTimestamp()
+    });
+  }
+  window.SnapReviews = { list: reviewsFor, post: postReview, signedIn: function(){ return !!user; }, uid: function(){ return user ? user.uid : null; }, ready: function(){ return !!db; } };
   window.SnapAccount = { open: open };
 })();
