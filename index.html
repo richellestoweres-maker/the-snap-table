@@ -293,8 +293,8 @@ main > .chips{justify-content:center;}
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="photos.js?v=17"></script>
-<script src="data.js?v=243"></script>
+<script src="photos.js?v=18"></script>
+<script src="data.js?v=244"></script>
 <script src="fixes.js?v=8"></script>
 <script>
 /* ---------- SETUP ---------- */
@@ -489,12 +489,21 @@ const BFAST_GROUPS = [
  ["Oatmeal and bowls","raisinoats applecinnamonoatmeal bakedoatmeal oatspb oatspbj oatsapple oatschoc oatsberry overnightchia congee parfait yogurtbowl cottagebowl bananasmoothiebowl strawberryshortcakebowl berrysmoothie"],
  ["Muffins and pastries","pancakemuffins bananaoatmuffins pumpkinmuffins blueberrymuffins scones biscuitdonuts cinnamonrolls"]
 ];
-const ALSO_IN = {shrimpgrits:"breakfast"};
+const ALSO_IN = {shrimpgrits:"breakfast", chickenwings:"appetizer", cheeseburgersliders:"appetizer", hamsliders:"appetizer", sliders:"appetizer", guacamole:"appetizer", cowboycaviar:"appetizer", queso:"appetizer", pinwheels:"appetizer"};
+const APP_GROUPS = [
+ ["Dips","buffalodip queso oniondip guacamole cowboycaviar tacodip spinachartichokedip"],
+ ["Wings and tenders","honeygarlicwings lemonpepperwings chickenwings chickentenders"],
+ ["Sliders and handhelds","pizzasliders bbqchickensliders cheeseburgersliders hamsliders sliders pinwheels eggsblanket pigsblanket"],
+ ["Party bites","smokies bbqmeatballs pretzelbites jalapenopoppers"],
+ ["Loaded potatoes and nachos","loadedwedges totchos nachos"]
+];
+const APP_OF = {}; APP_GROUPS.forEach(([g,ids],n)=>ids.split(" ").forEach(id=>APP_OF[id]=n));
 const BFAST_OF = {}; BFAST_GROUPS.forEach(([g,ids],n)=>ids.split(" ").forEach(id=>BFAST_OF[id]=n));
 function mealGroups(rows){
   if(S.mq.trim()) return [["",rows]];
   let key, names;
   if(S.mtype==="all"){ names=MEAL_TYPES.filter(x=>x[0]!=="all").map(x=>x[1]); key=x=>{ const i=MEAL_TYPES.findIndex(m=>m[0]===mtype(x.r)); return i<1?names.length:i-1; }; }
+  else if(S.mtype==="appetizer"){ names=APP_GROUPS.map(g=>g[0]); key=x=>(x.r.id in APP_OF)?APP_OF[x.r.id]:names.length; }
   else if(S.mtype==="breakfast"){ names=BFAST_GROUPS.map(g=>g[0]); key=x=>(x.r.id in BFAST_OF)?BFAST_OF[x.r.id]:names.length; }
   else { names=CUISINES.slice(); key=x=>{ const i=names.indexOf(cuisine(x.r)); return i<0?names.length:i; }; }
   const out=names.map(n=>[n,[]]); out.push(["More ideas",[]]);
@@ -725,7 +734,7 @@ const DAYS = [["mon","Mon","Monday"],["tue","Tue","Tuesday"],["wed","Wed","Wedne
 const SLOTS = [["breakfast","Breakfast"],["lunch","Lunch"],["dinner","Dinner"],["snack","Snacks"],["dessert","Desserts"]];
 const dayName = d=>DAYS.find(x=>x[0]===d)[2];
 const slotName = s=>SLOTS.find(x=>x[0]===s)[1];
-function slotFor(r){ const t=mtype(r); return SLOTS.some(x=>x[0]===t)?t:"dinner"; }
+function slotFor(r){ const t=mtype(r)==="appetizer"?"snack":mtype(r); return SLOTS.some(x=>x[0]===t)?t:"dinner"; }
 function planned(d,s){ return (S.plan[d]&&S.plan[d][s])||[]; }
 function addPlanned(d,s,r){
   const key=d+"|"+s+"|"+r.id; if(S.padd[key]) return 0;
