@@ -255,6 +255,16 @@ nav .badge{background:var(--mustard)}
 .bbar span{display:block;height:100%;background:var(--green)}
 .bbar span.over{background:var(--tomato)}
 .overtxt{color:var(--tomato)}
+/* Reviews */
+.stars{color:#B8862E;letter-spacing:1px}
+.rating{margin:6px 0 2px}
+.starpick{display:flex;gap:4px;margin:8px 0}
+.starpick button{font-size:34px;line-height:1;color:var(--line);background:none;border:0;padding:0 2px}
+.starpick button.on{color:#B8862E}
+.rvbox textarea{width:100%;min-height:80px;border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;margin:6px 0 12px;box-sizing:border-box;background:#fff}
+.rv{padding:10px 0;border-top:1px solid var(--line)}
+.rv:first-child{border-top:0}
+.rv p{margin:4px 0 0}
 /* Planner */
 .pslot{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
 .pslothead{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;color:var(--soft)}
@@ -621,12 +631,39 @@ function planCard(r,i){
   <p class="hint" style="margin:10px 0">You have ${tot-need} of ${tot} ingredients. ${need?need+" go"+(need===1?"es":"")+" on your shopping list.":"Nothing to buy."}</p>
   <button class="btn ${inPlan?"o":"t"}" data-act="addplan" style="margin:0">${inPlan?"Remove from "+dayName(d)+" "+slotName(s).toLowerCase():"Add to "+dayName(d)+" "+slotName(s).toLowerCase()}</button></div>`;
 }
+const RV = {};
+const escH = s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+const starStr = n=>"★★★★★".slice(0,n)+"☆☆☆☆☆".slice(0,5-n);
+function loadReviews(id, tries){
+  tries=tries||0; const SR=window.SnapReviews;
+  if(!SR||!SR.ready()){ if(tries<20) setTimeout(()=>loadReviews(id,tries+1),700); return; }
+  if(RV[id]&&RV[id].loading) return;
+  RV[id]={loading:true,list:(RV[id]&&RV[id].list)||[]};
+  SR.list(id).then(list=>{ RV[id]={list}; if(S.meal===id) render(); }).catch(()=>{ RV[id]={list:[]}; if(S.meal===id) render(); });
+}
+function myReview(id){ const SR=window.SnapReviews, v=RV[id]; return SR&&SR.uid()&&v&&v.list ? v.list.find(x=>x.uid===SR.uid()) : null; }
+function ratingLine(id){
+  const v=RV[id]; if(!v||!v.list||!v.list.length) return "";
+  const a=v.list.reduce((s,x)=>s+x.stars,0)/v.list.length;
+  return `<p class="rating"><span class="stars">${starStr(Math.round(a))}</span> <b>${a.toFixed(1)}</b> <span class="hint">(${v.list.length} review${v.list.length===1?"":"s"})</span></p>`;
+}
+function reviewsHtml(r){
+  const v=RV[r.id]; if(!v) loadReviews(r.id);
+  const SR=window.SnapReviews, signed=SR&&SR.signedIn();
+  let box="";
+  if(S.rvOpen===r.id){
+    box = signed ? `<div class="card rvbox"><div class="label">How was it?</div><div class="starpick">${[1,2,3,4,5].map(n=>`<button data-act="rvstar" data-n="${n}" class="${(S.rvStars||0)>=n?"on":""}" aria-label="${n} star${n>1?"s":""}">★</button>`).join("")}</div><textarea id="rvtext" maxlength="500" placeholder="Tips, swaps or how your family liked it">${escH(S.rvText||"")}</textarea><button class="btn t" data-act="rvpost" style="margin:0">Post review</button></div>`
+      : `<div class="card rvbox"><div class="label">Sign in to leave a review</div><button class="btn t" data-act="rvsignin" style="margin:10px 0 0">Sign in</button></div>`;
+  }
+  const list = v&&v.list&&v.list.length ? `<div class="card">${v.list.slice(0,30).map(x=>`<div class="rv"><div class="row between"><b>${escH(x.name||"Home cook")}</b><span class="stars">${starStr(x.stars)}</span></div>${x.text?`<p>${escH(x.text)}</p>`:""}</div>`).join("")}</div>` : (v&&!v.loading?`<p class="hint">No reviews yet. Be the first.</p>`:"");
+  return `<h2>Reviews</h2>${box}${list}`;
+}
 function MealDetail(){
   const r = RECIPES.find(x=>x.id===S.meal); const i = mealInfo(r);
   return `
   <button class="back" data-act="back">‹ Meals</button>
   ${hero(r)}
-  <div class="row" style="margin-top:6px"><div><h1 style="margin:0">${r.name}</h1><p class="sub">${r.d}</p><p class="hint">Feeds ${S.family} · ${r.time} min</p></div></div>
+  <div class="row" style="margin-top:6px"><div><h1 style="margin:0">${r.name}</h1><p class="sub">${r.d}</p>${ratingLine(r.id)}<p class="hint">Feeds ${S.family} · ${r.time} min</p></div></div>
   ${planCard(r,i)}
   <div class="stats stats3" style="margin-top:14px">
     <div class="stat"><b>${money(i.cost)}</b><span>meal cost</span></div>
@@ -642,7 +679,8 @@ function MealDetail(){
   <div class="card" style="padding:4px 16px">${ingRows(r,k())}</div>
   ${addButton(i.need)}
   ${goesWithHtml(r)}
-  <button class="btn g" data-act="made">I made this</button>`;
+  <button class="btn g" data-act="made">${myReview(r.id)?"Edit my review":"I made this"}</button>
+  ${reviewsHtml(r)}`;
 }
 const SIDE_PAIR={"Tex Mex":["Tex Mex","Mexican"],"Mexican":["Mexican","Tex Mex"],"BBQ":["BBQ","Southern and Cajun","American"],"Southern and Cajun":["Southern and Cajun","BBQ","American"],"American":["American","Southern and Cajun","BBQ"],"Chinese":["Chinese","Japanese","Korean","Thai"],"Japanese":["Japanese","Chinese","Korean"],"Korean":["Korean","Chinese","Japanese"],"Thai":["Thai","Chinese"],"Indian":["Indian","Mediterranean"],"Italian":["Italian","Mediterranean","French"],"Greek":["Greek","Mediterranean"],"Mediterranean":["Mediterranean","Greek","Italian"],"French":["French","Italian","American"]};
 function goesWith(r){ if(!["dinner","lunch"].includes(mtype(r))) return []; const pref=SIDE_PAIR[cuisine(r)]||["American"]; const h=s=>{let n=0; for(const c of s) n=(n*31+c.charCodeAt(0))|0; return n>>>0;}; const rank=x=>{const i=pref.indexOf(cuisine(x)); return (i<0?9:i)*1e7+(h(r.id+x.id)%1e7);}; return RECIPES.filter(x=>mtype(x)==="side"&&x.id!==r.id&&okMeal(x)).sort((a,b)=>rank(a)-rank(b)).slice(0,3); }
@@ -865,7 +903,15 @@ document.addEventListener("click", e=>{
     addMealToList(r,s);
     toast("Added to your list");
   }
-  if(a==="made"){ const r=RECIPES.find(x=>x.id===S.meal); const used=r.groups.filter(g=>!isBasic(g)&&haveG(g)).map(pick).filter(o=>o.use*k()>=1).map(o=>o.id); S.pantry=S.pantry.filter(id=>!used.includes(id)); toast(used.length?"Nice! Pantry updated":"Nice work!"); S.meal=null; save(); return render(true); }
+  if(a==="made"){ const r=RECIPES.find(x=>x.id===S.meal); const mine=myReview(r.id);
+    if(!mine && S.rvOpen!==r.id){ const used=r.groups.filter(g=>!isBasic(g)&&haveG(g)).map(pick).filter(o=>o.use*k()>=1).map(o=>o.id); S.pantry=S.pantry.filter(id=>!used.includes(id)); toast(used.length?"Nice! Pantry updated":"Nice work!"); }
+    S.rvOpen=r.id; S.rvStars=mine?mine.stars:0; S.rvText=mine?mine.text:""; save(); render(); const bx=document.querySelector(".rvbox"); if(bx) bx.scrollIntoView({behavior:"smooth",block:"center"}); return; }
+  if(a==="rvstar"){ const ta=$("#rvtext"); if(ta) S.rvText=ta.value; S.rvStars=+b.dataset.n; render(); return; }
+  if(a==="rvsignin"){ if(window.SnapAccount) window.SnapAccount.open(); return; }
+  if(a==="rvpost"){ const ta=$("#rvtext"); S.rvText=ta?ta.value:""; if(!S.rvStars) return toast("Tap the stars to rate it");
+    const id=S.meal; b.disabled=true;
+    window.SnapReviews.post(id,S.rvStars,S.rvText.trim()).then(()=>{ S.rvOpen=null; S.rvText=""; delete RV[id]; toast("Thanks for your review!"); loadReviews(id); render(); }).catch(()=>{ b.disabled=false; toast("Couldn't post. Try again."); });
+    return; }
   if(a==="smade"){ const r=SCRATCH.find(x=>x.id===S.scratch); const i=scratchInfo(r); const used=r.groups.filter(g=>!isBasic(g)&&haveG(g)).map(pick).filter(o=>o.use>=1).map(o=>o.id); S.pantry=S.pantry.filter(id=>!used.includes(id)); if(!has(r.makes)) S.pantry.push(r.makes); S.saved += i.save; toast("You saved "+money(i.save)+"! Added to your pantry"); S.scratch=null; save(); return render(true); }
   if(a==="tick"){ const id=b.dataset.id; S.done = S.done.includes(id)?S.done.filter(x=>x!==id):[...S.done,id]; }
   if(a==="gotit"){ if(!S.done.length) return toast("Check off what you bought"); S.done.forEach(id=>{ if(!has(id)) S.pantry.push(id); delete S.list[id]; delete S.uses[id]; }); toast(`${S.done.length} added to your pantry`); S.done=[]; }
@@ -907,6 +953,6 @@ if ("serviceWorker" in navigator) { window.addEventListener("load", () => naviga
   if (ios) setTimeout(() => show("Add to your home screen: tap Share, then Add to Home Screen.", false), 2500);
 })();
 </script>
-<script src="auth.js?v=1"></script>
+<script src="auth.js?v=2"></script>
 </body>
 </html>
